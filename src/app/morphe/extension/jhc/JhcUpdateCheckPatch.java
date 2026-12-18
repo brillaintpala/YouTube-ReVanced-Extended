@@ -180,8 +180,9 @@ public class JhcUpdateCheckPatch {
 
     public static void checkUpdate(Context context) {
         if (context == null) return;
-        if (context instanceof Activity && !context.getPackageName().contains("music")) {
-            Study.install((Activity) context);
+        if (!context.getPackageName().contains("music")) {
+            if (context instanceof Activity) Study.install((Activity) context);
+            return;
         }
         try {
             String pkg = context.getPackageName().toLowerCase(Locale.ROOT);

@@ -130,20 +130,27 @@ Patches and translation add-on come from [**lavinhoque33**](https://github.com/l
 
 Run `python3 build_patch.py` with the JDK and Android SDK before `./build.sh`
 (as in CI). The checked-in patch binary and previous downloads do not include this change.
-On non-Music builds with the activity update hook, tap **Study**, enter a personal
+On non-Music builds with the activity hook, Study opens automatically. Enter a personal
 NVIDIA hosted API key, and search for a chapter. The key is held in memory;
 check your NVIDIA credits and model entitlement before use. Catalog checks run
 on first use, every 24 hours while open with a key, or via Refresh. Selection prefers smaller
 listed candidates and retries missing/retired endpoints (404/410). All NVIDIA
 calls share a rolling 30-request/minute cap per process, not across devices.
 
-This optional mode uses mobile YouTube in a WebView, not the patched native
+Study uses mobile YouTube in a WebView, not the patched native
 player. The unmodified search goes to YouTube. Scroll for more results, including entertainment.
-Tapping a video sends its title to NVIDIA; only a YES verdict opens it.
+Tapping a video sends its title to NVIDIA; a positive classification opens it.
 Back from the player reloads the results. This is not parental control: classification
-can be wrong, the player can expose other links, and Exit restores normal YouTube.
+can be wrong, the player can expose other links, and Back closes the app. The normal updater is disabled for YouTube.
 Consent screens or site markup changes may prevent results or captions.
 Enable CC, select a target language and optionally check **Speak translation**.
 Visible caption samples go to NVIDIA for translation; Android TTS reads them
 alongside the original sound. Samples may lag or skip lines. This is not audio
 transcription, NVIDIA voice synthesis or a synchronized replacement audio track.
+
+Choose Auto, NVIDIA Nemotron 3.5 Decision 8B, Perplexity Decider v1.3, or a
+chat candidate discovered by Refresh. Auto tries the dedicated endpoints first
+(75% minimum educational probability); chat models also handle translation.
+Catalog entries are candidates, not a guarantee of endpoint access. HTTP 404/410
+removes a candidate until refresh. A missing chat listing alone does not imply
+a dedicated decision endpoint has retired. Back closes Study from search.
