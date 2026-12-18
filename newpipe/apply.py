@@ -38,3 +38,33 @@ replace(java / 'fragments/list/BaseListFragment.java', '''    private void onStr
     private void openStudyStream(final StreamInfoItem selectedItem) {
         onItemSelected(selectedItem);''')
 shutil.copy(Path(__file__).with_name('StudyMode.java'),java)
+
+# Use the existing root back-stack entry so Back exits instead of revealing tabs.
+replace(java / 'util/NavigationHelper.java', 'new MainFragment()',
+        'SearchFragment.getInstance(ServiceHelper.getSelectedServiceId(org.schabi.newpipe.App.getInstance()), "")')
+replace(main, 'if (fragment instanceof MainFragment) {', '''if (fragment instanceof MainFragment || (fragment instanceof SearchFragment
+                && getSupportFragmentManager().getBackStackEntryCount() <= 1)) {''')
+replace(main, 'ITEM_ID_FEED, ORDER, R.string.fragment_feed_title', 'ITEM_ID_FEED, ORDER, "Study mode"')
+replace(main, 'NavigationHelper.openFeedFragment(getSupportFragmentManager());', 'StudyMode.settings(this);')
+text = main.read_text().replace('ITEM_ID_FEED', 'ITEM_ID_STUDY')
+start = text.index('        //Kiosks\n')
+end = text.index('        //Settings and About', start)
+main.write_text(text[:start] + text[end:])
+
+# Filter before adapter notifications so RecyclerView counts stay consistent.
+adapter = java / 'info_list/InfoListAdapter.java'
+replace(adapter, '    public void addInfoItemList(@Nullable final List<? extends InfoItem> data) {', '''    public void addInfoItemList(@Nullable final List<? extends InfoItem> incoming) {
+        if (incoming == null) return;
+        final List<InfoItem> data = new java.util.ArrayList<>(incoming.size());
+        for (final InfoItem item : incoming) {
+            if (item instanceof StreamInfoItem) {
+                final org.schabi.newpipe.extractor.stream.StreamType type =
+                        ((StreamInfoItem) item).getStreamType();
+                if (type == org.schabi.newpipe.extractor.stream.StreamType.LIVE_STREAM
+                        || type == org.schabi.newpipe.extractor.stream.StreamType.AUDIO_LIVE_STREAM) {
+                    continue;
+                }
+            }
+            data.add(item);
+        }
+        if (data.isEmpty()) return;''')
