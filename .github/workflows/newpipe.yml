@@ -1,0 +1,46 @@
+name: StudyPipe
+on:
+  workflow_dispatch:
+  push:
+    branches: [arena/677bca2e-youtube-revanced-extended]
+    paths: ['newpipe/**', '.github/workflows/newpipe.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - shell: bash
+        run: |
+          curl -fsSL https://codeload.github.com/TeamNewPipe/NewPipe/tar.gz/refs/tags/v0.29.3 -o source.tgz
+          echo 'ed807618c115bcd1561c9896eff2305aaf0dde17392abefb7b409f0215d78254  source.tgz' | sha256sum -c
+          mkdir upstream
+          tar xf source.tgz -C upstream --strip-components=1
+          python3 newpipe/apply.py upstream
+          cd upstream
+          tar czf ../StudyPipe-source.tar.gz .
+          ./gradlew :app:assembleRelease --max-workers=2 2>&1 | tee ../compile.log || { grep -E 'error:|^>|^e:|^Caused by:' ../compile.log | tail -15 | sed 's/^/::error::/'; exit 1; }
+          cp app/build/outputs/apk/release/*.apk ../StudyPipe.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: StudyPipe
+          path: StudyPipe*
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: StudyPipe
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "studypipe-$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title 'StudyPipe • NewPipe 0.29.3 with Study mode' --notes 'Unofficial GPL-3.0 fork of TeamNewPipe/NewPipe. Experimental build signed with a temporary test key. Use Study mode in the menu to configure NVIDIA title checks. Not parental controls.' StudyPipe.apk StudyPipe-source.tar.gz

@@ -1,7 +1,8 @@
 name: Study APK
 on:
   push:
-    branches: [arena/677bca2e-youtube-revanced-extended]
+    paths: ["study/**", "build_patch.py"]
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
