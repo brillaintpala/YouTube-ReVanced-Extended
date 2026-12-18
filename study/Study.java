@@ -184,7 +184,7 @@ public final class Study {
                 HttpsURLConnection c=(HttpsURLConnection)new URL("https://www.youtube.com/oembed?format=json&url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3D"+id).openConnection();
                 c.setConnectTimeout(6000); c.setReadTimeout(6000);
                 try(Scanner in=new Scanner(c.getInputStream(),"UTF-8")) {
-                    canonical=new JSONObject(in.useDelimiter("\\\\A").next()).getString("title");
+                    canonical=new JSONObject(in.useDelimiter("\\A").next()).getString("title");
                 } catch(IOException e) {
                     if(title.isEmpty()) throw new IOException("Cannot verify video title");
                     canonical=title;
@@ -257,7 +257,12 @@ public final class Study {
         if(!force && model!=null && SystemClock.elapsedRealtime()-checked<86400000L) return;
         JSONArray catalog=request("models",null).getJSONArray("data");
         Set<String> ids=new HashSet<>();
-        for(int i=0;i<catalog.length();i++) ids.add(catalog.getJSONObject(i).optString("id"));
+        for(int i=0;i<catalog.length();i++) {
+            JSONObject entry=catalog.getJSONObject(i);
+            String state=entry.optString("status").toLowerCase(Locale.ROOT);
+            if(entry.optBoolean("deprecated") || state.matches("deprecated|retired|disabled|end.of.service|eol")) continue;
+            ids.add(entry.optString("id"));
+        }
         model=null;
         for(String id:models) if(ids.contains(id) && !retired.contains(id)) {
             model=id; checked=SystemClock.elapsedRealtime(); return;

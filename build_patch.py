@@ -105,12 +105,11 @@ with open(os.path.join(repo_dir, 'study', 'gate.js'), encoding='utf-8') as scrip
     output.write('package app.morphe.extension.jhc; final class Gate { static final String JS = '
                  + json.dumps(script.read()) + '; }')
 cmd_javac = [
-    gate,
     javac_bin,
     '-encoding', 'UTF-8',
     '-cp', android_jar,
     '-d', classes_dir,
-    java_src, os.path.join(repo_dir, "study", "Study.java")
+    gate, java_src, os.path.join(repo_dir, "study", "Study.java")
 ]
 res = subprocess.run(cmd_javac, capture_output=True, text=True)
 if res.stdout: print(res.stdout)

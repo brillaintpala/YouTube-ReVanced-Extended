@@ -125,3 +125,25 @@ huge thanks to [**j-hc**](https://github.com/j-hc) for the original builder, the
 
 Patches and translation add-on come from [**lavinhoque33**](https://github.com/lavinhoque33/revanced-patches) (fork of [**anddea**](https://github.com/anddea/revanced-patches)),
 [**MorpheApp**](https://github.com/MorpheApp/morphe-patches), and [**sashade8-ship-it**](https://github.com/sashade8-ship-it/dual-vot-patches).
+
+## Experimental Study mode (source builds)
+
+Run `python3 build_patch.py` with the JDK and Android SDK before `./build.sh`
+(as in CI). The checked-in patch binary and previous downloads do not include this change.
+On non-Music builds with the activity update hook, tap **Study**, enter a personal
+NVIDIA hosted API key, and search for a chapter. The key is held in memory;
+check your NVIDIA credits and model entitlement before use. Catalog checks run
+on first use, every 24 hours while open with a key, or via Refresh. Selection prefers smaller
+listed candidates and retries missing/retired endpoints (404/410). All NVIDIA
+calls share a rolling 30-request/minute cap per process, not across devices.
+
+This optional mode uses mobile YouTube in a WebView, not the patched native
+player. The unmodified search goes to YouTube. Scroll for more results, including entertainment.
+Tapping a video sends its title to NVIDIA; only a YES verdict opens it.
+Back from the player reloads the results. This is not parental control: classification
+can be wrong, the player can expose other links, and Exit restores normal YouTube.
+Consent screens or site markup changes may prevent results or captions.
+Enable CC, select a target language and optionally check **Speak translation**.
+Visible caption samples go to NVIDIA for translation; Android TTS reads them
+alongside the original sound. Samples may lag or skip lines. This is not audio
+transcription, NVIDIA voice synthesis or a synchronized replacement audio track.

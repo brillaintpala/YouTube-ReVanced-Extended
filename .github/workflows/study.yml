@@ -8,18 +8,23 @@ permissions:
 jobs:
   apk:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           persist-credentials: false
       - uses: actions/setup-java@v5
         with:
           distribution: zulu
           java-version: '21'
-      - run: python3 build_patch.py
+      - run: |
+          node study/gate.test.js
+          python3 build_patch.py 2>&1 | tee build-check.log || { tail -15 build-check.log | sed "s/^/::error::/"; exit 1; }
       - run: |
           sed -i 's/build-mode = "both"/build-mode = "apk"/' config.toml
-          ONLY_TABLES=YouTube-Extended ./build.sh "$PWD/config.toml"
+          ONLY_TABLES=YouTube-Extended ./build.sh "$PWD/config.toml" 2>&1 | tee apk.log || { tail -8 apk.log | sed "s/^/::error::/"; exit 1; }
           for apk in build/*.apk; do
             unzip -p "$apk" 'classes*.dex' | strings > "$RUNNER_TEMP/classes.txt"
             grep -F 'Lapp/morphe/extension/jhc/Study;' "$RUNNER_TEMP/classes.txt"
@@ -32,6 +37,9 @@ jobs:
   publish:
     needs: apk
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
     permissions:
       contents: write
     steps:
