@@ -43,4 +43,4 @@ jobs:
           name: StudyPipe
       - env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "studypipe-$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title 'StudyPipe • NewPipe 0.29.3 with Study mode' --notes 'Unofficial GPL-3.0 fork of TeamNewPipe/NewPipe. Experimental build signed with a temporary test key. Triple-tap the app name in the navigation drawer to configure NVIDIA title checks. Not parental controls.' StudyPipe.apk StudyPipe-source.tar.gz
+        run: gh release create "studypipe-$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title 'StudyPipe • NewPipe 0.29.3 with Study mode' --notes 'Unofficial GPL-3.0 fork of TeamNewPipe/NewPipe. Experimental build signed with a temporary test key. Use Study mode in the menu to configure NVIDIA title checks. Not parental controls.' StudyPipe.apk StudyPipe-source.tar.gz
