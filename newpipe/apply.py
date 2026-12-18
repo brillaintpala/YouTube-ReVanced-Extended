@@ -17,11 +17,24 @@ replace(app / 'build.gradle.kts', '        release {\n', '''        release {
             signingConfig = signingConfigs.getByName("debug")
 ''')
 main = java / 'MainActivity.java'
-replace(main, '        super.onCreateOptionsMenu(menu);', '''        super.onCreateOptionsMenu(menu);
-        menu.add("Study mode").setOnMenuItemClickListener(item -> {
-            StudyMode.settings(this);
-            return true;
-        });''')
+replace(main, '    private void setupDrawerHeader() {', """    private void setupDrawerHeader() {
+        drawerHeaderBinding.drawerHeaderNewpipeTitle.setOnClickListener(new View.OnClickListener() {
+            private int taps;
+            private long firstTap;
+
+            @Override
+            public void onClick(final View view) {
+                final long now = android.os.SystemClock.uptimeMillis();
+                if (taps == 0 || now - firstTap > 1200) {
+                    firstTap = now;
+                    taps = 0;
+                }
+                if (++taps == 3) {
+                    taps = 0;
+                    StudyMode.settings(MainActivity.this);
+                }
+            }
+        });""")
 replace(main, 'if (!UpdateSettingsFragment.wasUserAskedForConsent(this)', 'if (false && !UpdateSettingsFragment.wasUserAskedForConsent(this)')
 replace(main, 'if (sharedPreferences.getBoolean(app.getString(R.string.update_app_key), false)', 'if (false && sharedPreferences.getBoolean(app.getString(R.string.update_app_key), false)')
 replace(java / 'fragments/list/BaseListFragment.java', '''    private void onStreamSelected(final StreamInfoItem selectedItem) {
@@ -44,9 +57,16 @@ replace(java / 'util/NavigationHelper.java', 'new MainFragment()',
         'SearchFragment.getInstance(ServiceHelper.getSelectedServiceId(org.schabi.newpipe.App.getInstance()), "")')
 replace(main, 'if (fragment instanceof MainFragment) {', '''if (fragment instanceof MainFragment || (fragment instanceof SearchFragment
                 && getSupportFragmentManager().getBackStackEntryCount() <= 1)) {''')
-replace(main, 'ITEM_ID_FEED, ORDER, R.string.fragment_feed_title', 'ITEM_ID_FEED, ORDER, "Study mode"')
-replace(main, 'NavigationHelper.openFeedFragment(getSupportFragmentManager());', 'StudyMode.settings(this);')
-text = main.read_text().replace('ITEM_ID_FEED', 'ITEM_ID_STUDY')
+replace(main, '    private static final int ITEM_ID_FEED = -2;\n', '')
+replace(main, """        drawerLayoutBinding.navigation.getMenu()
+                .add(R.id.menu_tabs_group, ITEM_ID_FEED, ORDER, R.string.fragment_feed_title)
+                .setIcon(R.drawable.ic_subscriptions);
+""", '')
+replace(main, """            case ITEM_ID_FEED:
+                NavigationHelper.openFeedFragment(getSupportFragmentManager());
+                break;
+""", '')
+text = main.read_text()
 start = text.index('        //Kiosks\n')
 end = text.index('        //Settings and About', start)
 main.write_text(text[:start] + text[end:])

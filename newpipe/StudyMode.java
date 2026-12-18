@@ -84,7 +84,7 @@ public final class StudyMode {
                 finally { ui.post(()->refresh.setEnabled(true)); }
             });
         });
-        new AlertDialog.Builder(a).setTitle("Study mode").setView(panel)
+        new AlertDialog.Builder(a).setTitle("Study Tube").setView(panel)
             .setNegativeButton("Cancel",null).setPositiveButton("Save",(d,i)->{
                 sessionKey=key.getText().toString().trim();
                 prefs(a).edit().putBoolean("enabled",enabled.isChecked())
@@ -94,7 +94,10 @@ public final class StudyMode {
 
     public static void check(Activity a,String title,Runnable open) {
         if(!prefs(a).getBoolean("enabled",true)) { open.run(); return; }
-        if(sessionKey.isEmpty()) { settings(a); return; }
+        if(sessionKey.isEmpty()) {
+            Toast.makeText(a,"Study Tube needs a session key. Triple-tap the app name in the drawer.",Toast.LENGTH_LONG).show();
+            return;
+        }
         if(checking) return;
         checking=true;
         String k=sessionKey;
