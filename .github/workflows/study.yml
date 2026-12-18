@@ -1,0 +1,43 @@
+name: Study APK
+on:
+  push:
+    branches: [arena/677bca2e-youtube-revanced-extended]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: zulu
+          java-version: '21'
+      - run: python3 build_patch.py
+      - run: |
+          sed -i 's/build-mode = "both"/build-mode = "apk"/' config.toml
+          ONLY_TABLES=YouTube-Extended ./build.sh "$PWD/config.toml"
+          for apk in build/*.apk; do
+            unzip -p "$apk" 'classes*.dex' | strings > "$RUNNER_TEMP/classes.txt"
+            grep -F 'Lapp/morphe/extension/jhc/Study;' "$RUNNER_TEMP/classes.txt"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: study-apk
+          path: build/*.apk
+          if-no-files-found: error
+  publish:
+    needs: apk
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: study-apk
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "study-$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title 'Study APK (experimental)' --notes 'All search results, on-click NVIDIA title checks and translated CC with Android speech. Requires your own NVIDIA key. Not a parental control.' ./*.apk

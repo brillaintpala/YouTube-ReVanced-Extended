@@ -1,3 +1,4 @@
+import json
 import os
 import sys
 import glob
@@ -99,12 +100,17 @@ classes_dir = os.path.join(build_dir, 'classes')
 os.makedirs(classes_dir)
 
 print('[1/4] Compiling Java with javac (encoding UTF-8)...')
+gate = os.path.join(build_dir, 'Gate.java')
+with open(os.path.join(repo_dir, 'study', 'gate.js'), encoding='utf-8') as script, open(gate, 'w') as output:
+    output.write('package app.morphe.extension.jhc; final class Gate { static final String JS = '
+                 + json.dumps(script.read()) + '; }')
 cmd_javac = [
+    gate,
     javac_bin,
     '-encoding', 'UTF-8',
     '-cp', android_jar,
     '-d', classes_dir,
-    java_src
+    java_src, os.path.join(repo_dir, "study", "Study.java")
 ]
 res = subprocess.run(cmd_javac, capture_output=True, text=True)
 if res.stdout: print(res.stdout)
