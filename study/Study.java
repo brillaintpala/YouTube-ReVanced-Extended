@@ -33,7 +33,8 @@ public final class Study {
     private final EditText key, query;
     private final Spinner language;
     private final CheckBox dub;
-    private final WebView web;
+    private WebView web;
+    private boolean closed;
     private TextToSpeech speech;
     private boolean ready, busy;
     private int generation, previousLanguage;
@@ -43,12 +44,41 @@ public final class Study {
     private long checked, lastSample;
 
     public static void install(Activity a) {
-        View root=a.findViewById(android.R.id.content);
-        if(root==null || root.getVisibility()==View.INVISIBLE) return;
-        root.setVisibility(View.INVISIBLE);
-        root.post(() -> {
-            if(!a.isFinishing() && !a.isDestroyed()) new Study(a);
+        // Keep the host drawable and focusable while Android starts the activity.
+        a.runOnUiThread(() -> {
+            View decor=a.getWindow().getDecorView();
+            decor.postOnAnimation(() -> {
+                if(a.isFinishing() || a.isDestroyed() || !installed.add(a)) return;
+                Study study=new Study(a);
+                decor.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+                    public void onViewAttachedToWindow(View v) {}
+                    public void onViewDetachedFromWindow(View v) {
+                        v.removeOnAttachStateChangeListener(this);
+                        study.close();
+                        study.dialog.dismiss();
+                        installed.remove(a);
+                    }
+                });
+            });
         });
+    }
+
+    private static final Set<Activity> installed=Collections.newSetFromMap(new WeakHashMap<Activity,Boolean>());
+
+    private void close() {
+        if(closed) return;
+        closed=true;
+        generation++;
+        ui.removeCallbacksAndMessages(null);
+        if(speech!=null) speech.shutdown();
+        if(web!=null) {
+            panel.removeView(web);
+            web.destroy();
+        }
+    }
+
+    private void stopSpeech() {
+        if(speech!=null) speech.stop();
     }
 
     private void choices(List<String> ids) {
@@ -103,12 +133,35 @@ public final class Study {
         dub = new CheckBox(a);
         dub.setText("Speak translation");
         controls.addView(dub);
-        speech = new TextToSpeech(a, s -> ready = s == TextToSpeech.SUCCESS);
-        dub.setOnCheckedChangeListener((v,on) -> { if (!on) speech.stop(); });
+        dub.setOnCheckedChangeListener((v,on) -> {
+            if(!on) stopSpeech();
+            else if(speech==null) speech=new TextToSpeech(a, s -> ready=s==TextToSpeech.SUCCESS);
+        });
         subtitle = new TextView(a);
         subtitle.setTextSize(19);
         panel.addView(subtitle);
-        web = new WebView(a);
+        ui.postDelayed(new Runnable() {
+            public void run() {
+                if (key.length()>0) refreshManual();
+                ui.postDelayed(this,86400000L);
+            }
+        },86400000L);
+        dialog.setContentView(panel);
+        dialog.setOnDismissListener(d -> close());
+        dialog.setOnKeyListener((d,code,event)->{
+            if(code!=KeyEvent.KEYCODE_BACK) return false;
+            if(event.getAction()==KeyEvent.ACTION_UP) {
+                if(video!=null) showResults();
+                else { dialog.dismiss(); a.finishAffinity(); }
+            }
+            return true;
+        });
+        dialog.show();
+    }
+
+    // Chromium initialization is only needed when the user searches.
+    private void createBrowser() {
+        web = new WebView(activity);
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setDomStorageEnabled(true);
         web.setWebViewClient(new WebViewClient(){
@@ -123,29 +176,6 @@ public final class Study {
             }
         });
         panel.addView(web,new LinearLayout.LayoutParams(-1,0,1));
-        ui.postDelayed(new Runnable() {
-            public void run() {
-                if (key.length()>0) refreshManual();
-                ui.postDelayed(this,86400000L);
-            }
-        },86400000L);
-        dialog.setContentView(panel);
-        dialog.setOnDismissListener(d -> {
-            generation++;
-            ui.removeCallbacksAndMessages(null);
-            speech.shutdown();
-            panel.removeView(web);
-            web.destroy();
-        });
-        dialog.setOnKeyListener((d,code,event)->{
-            if(code!=KeyEvent.KEYCODE_BACK) return false;
-            if(event.getAction()==KeyEvent.ACTION_UP) {
-                if(video!=null) showResults();
-                else { dialog.dismiss(); a.finishAffinity(); }
-            }
-            return true;
-        });
-        dialog.show();
     }
 
     private boolean deciding;
@@ -154,6 +184,19 @@ public final class Study {
     private void search() {
         String q = query.getText().toString().trim();
         if (q.isEmpty()) { status.setText("Enter a topic first."); return; }
+        if(web==null) {
+            status.setText("Starting YouTube search…");
+            panel.postOnAnimation(() -> {
+                if(closed || web!=null) return;
+                try {
+                    createBrowser();
+                    search();
+                } catch(RuntimeException e) {
+                    status.setText("Cannot start browser. Update Android System WebView and restart.");
+                }
+            });
+            return;
+        }
         searchUrl="https://m.youtube.com/results?search_query="+Uri.encode(q);
         showResults();
     }
@@ -161,7 +204,7 @@ public final class Study {
     private void showResults() {
         video=null;
         deciding=false;
-        speech.stop();
+        stopSpeech();
         subtitle.setText("");
         status.setText("All results • Tap a video for an educational check");
         web.loadUrl(searchUrl);
@@ -232,13 +275,19 @@ public final class Study {
     }
 
     private void poll(int g) {
-        if(g!=generation) return;
+        if(g!=generation || closed) return;
+        if(!panel.hasWindowFocus()) {
+            ui.postDelayed(()->poll(g),800);
+            return;
+        }
         int lang=language.getSelectedItemPosition();
         if(lang!=previousLanguage) {
-            speech.stop(); last=""; subtitle.setText(""); previousLanguage=lang;
+            stopSpeech(); last=""; subtitle.setText(""); previousLanguage=lang;
         }
         String js=Gate.JS.replace("APPROVED_ID",JSONObject.quote(video==null ? "" : video));
+        // Backpressure: never queue a second evaluation behind a stalled renderer.
         web.evaluateJavascript(js,raw->{
+            if(!closed && g==generation) ui.postDelayed(()->poll(g),400);
             if(g!=generation || raw==null || "null".equals(raw)) return;
             try {
                 JSONArray state=new JSONArray(raw);
@@ -266,7 +315,6 @@ public final class Study {
                 });
             } catch(JSONException ignored) {}
         });
-        ui.postDelayed(()->poll(g),400);
     }
 
     private void refresh(boolean force) throws Exception {
